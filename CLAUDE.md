@@ -3,6 +3,15 @@
 _Always-loaded session handoff. Update whenever state, gotchas, or the next milestone change._
 _Last updated: 2026-06-07._
 
+## Repo / git
+- **GitHub:** https://github.com/rabidlego25/mcp-resilience-testing — branch `main` is pushed
+  and tracking `origin/main`. Remote is **SSH** (`git@github.com:rabidlego25/mcp-resilience-testing.git`);
+  pushes use the `~/.ssh/id_ed25519` key (no passphrase). Plain `git push` works going forward.
+- Initial commit `0c59050` = full scaffold + MVP slice (65 files). Commits must **not** mention
+  Claude / include Co-Authored-By (user preference).
+- `.claude/settings.local.json` is gitignored (machine-local). `uv.lock` IS committed.
+- CI runs on push/PR (`.github/workflows/ci.yml`): lint + format + mypy + pytest + example run.
+
 > **Note:** the global `~/CLAUDE.md` (PIC neural-solver project) is UNRELATED to this repo —
 > ignore it here. This file is the authoritative context for MCP-RobustBench.
 
