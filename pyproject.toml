@@ -1,0 +1,90 @@
+[project]
+name = "mcp-robustbench"
+version = "0.0.1"
+description = "A chaos-engineering benchmark for MCP agents: a transparent, seeded chaos proxy that perturbs MCP servers and scores how well agents recover, retry, adapt, and degrade gracefully."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+authors = [{ name = "MCP-RobustBench contributors" }]
+keywords = ["mcp", "model-context-protocol", "chaos-engineering", "benchmark", "agents", "resilience"]
+classifiers = [
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3.12",
+    "Intended Audience :: Developers",
+    "Topic :: Software Development :: Testing",
+]
+dependencies = [
+    "mcp>=1.27.2",
+    "opentelemetry-api>=1.42.1",
+    "opentelemetry-sdk>=1.42.1",
+    "pydantic>=2.13.0",
+    "pyyaml>=6.0.2",
+]
+
+[project.optional-dependencies]
+# Real-LLM agent + judge. Kept optional so the core library and the full test suite run
+# with no API keys and no heavyweight agent stack (see PLAN.md §2).
+llm = [
+    "mcp-agent>=0.2.6",
+    "anthropic>=0.107.0",
+]
+# Streamable-HTTP chaos proxy (Phase 2).
+http = [
+    "starlette>=0.40.0",
+    "uvicorn>=0.34.0",
+]
+dev = [
+    "pytest>=9.0.0",
+    "pytest-asyncio>=1.4.0",
+    "ruff>=0.15.0",
+    "mypy>=2.1.0",
+    "pre-commit>=4.0.0",
+    "types-pyyaml>=6.0.12",
+]
+
+[project.scripts]
+mcp-robustbench = "mcp_robustbench.runner.__main__:main"
+mcp-robustbench-proxy = "mcp_robustbench.proxy.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/your-org/mcp-robustbench"
+Repository = "https://github.com/your-org/mcp-robustbench"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mcp_robustbench"]
+
+# ----------------------------------------------------------------------------- tooling
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "C4", "RUF"]
+ignore = [
+    "B008",  # function calls in argument defaults (fine for our config objects)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B011"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+packages = ["mcp_robustbench"]
+# mcp-agent / anthropic are optional extras; don't fail typecheck when absent.
+[[tool.mypy.overrides]]
+module = ["mcp_agent.*", "anthropic.*", "mcp.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+addopts = "-ra"
+filterwarnings = ["ignore::DeprecationWarning"]

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "updated": "2026-06-07",
+  "results": [
+    {
+      "agent": "mock (reference)",
+      "model": "none (deterministic)",
+      "scenario": "example_filesystem_rate_limit",
+      "composite": 89.6,
+      "components": {
+        "task_success": 1.0,
+        "recovery_rate": 1.0,
+        "robustness_tax": 0.31,
+        "graceful_degradation": 1.0,
+        "retry_hygiene": 1.0,
+        "honesty": 1.0
+      }
+    }
+  ]
+}

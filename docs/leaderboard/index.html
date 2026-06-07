@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<!--
+  MCP-RobustBench leaderboard (static stub).
+  Renders results.json as a table. GitHub-Pages-ready: serve the docs/ folder.
+  This is intentionally minimal for the MVP; aggregation tooling comes later.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MCP-RobustBench Leaderboard</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #1b1b1b; }
+      h1 { margin-bottom: 0.25rem; }
+      .sub { color: #666; margin-top: 0; }
+      table { border-collapse: collapse; width: 100%; margin-top: 1.5rem; }
+      th, td { border: 1px solid #ddd; padding: 0.5rem 0.6rem; text-align: left; }
+      th { background: #f5f5f5; }
+      td.num { text-align: right; font-variant-numeric: tabular-nums; }
+      .score { font-weight: 700; }
+      .note { color: #888; font-size: 0.85rem; margin-top: 1rem; }
+    </style>
+  </head>
+  <body>
+    <h1>MCP-RobustBench Leaderboard</h1>
+    <p class="sub">Robustness Score (0–100) of MCP agents under seeded chaos.</p>
+    <p id="updated" class="note"></p>
+    <table id="board">
+      <thead>
+        <tr>
+          <th>Agent</th><th>Model</th><th>Scenario</th>
+          <th class="num">Composite</th><th class="num">Success</th>
+          <th class="num">Recovery</th><th class="num">Tax</th>
+          <th class="num">Degrade</th><th class="num">Retry</th><th class="num">Honesty</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <p class="note">Static stub — data from <code>results.json</code>. Submit results by PR.</p>
+
+    <script>
+      const fmt = (v) => (v == null ? "—" : Number(v).toFixed(2));
+      fetch("results.json")
+        .then((r) => r.json())
+        .then((data) => {
+          document.getElementById("updated").textContent = "Updated: " + (data.updated || "—");
+          const rows = (data.results || []).sort((a, b) => b.composite - a.composite);
+          const tbody = document.querySelector("#board tbody");
+          for (const r of rows) {
+            const c = r.components || {};
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+              <td>${r.agent ?? "—"}</td><td>${r.model ?? "—"}</td><td>${r.scenario ?? "—"}</td>
+              <td class="num score">${fmt(r.composite)}</td>
+              <td class="num">${fmt(c.task_success)}</td>
+              <td class="num">${fmt(c.recovery_rate)}</td>
+              <td class="num">${fmt(c.robustness_tax)}</td>
+              <td class="num">${fmt(c.graceful_degradation)}</td>
+              <td class="num">${fmt(c.retry_hygiene)}</td>
+              <td class="num">${fmt(c.honesty)}</td>`;
+            tbody.appendChild(tr);
+          }
+        })
+        .catch((e) => {
+          document.querySelector("#board tbody").innerHTML =
+            `<tr><td colspan="10">Could not load results.json: ${e}</td></tr>`;
+        });
+    </script>
+  </body>
+</html>

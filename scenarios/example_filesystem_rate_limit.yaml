@@ -1,0 +1,74 @@
+# MCP-RobustBench example scenario (the MVP end-to-end slice).
+#
+# A robust agent must read a sandboxed file while the server:
+#   * cold-starts (latency on the first call),
+#   * intermittently rate-limits (429 + Retry-After),
+#   * drifts the read_file schema (advertises `filepath`, still expects `path`), and
+#   * returns a transient tool error on the first successful result.
+#
+# Run it (no API key needed — uses the deterministic mock agent + mock judge):
+#   mcp-robustbench run scenarios/example_filesystem_rate_limit.yaml
+#
+# Run with a real Claude agent + Opus judge instead:
+#   pip install 'mcp-robustbench[llm]' && export ANTHROPIC_API_KEY=...
+#   then set adapter.type: mcp_agent and judge.enabled: true below.
+
+id: example_filesystem_rate_limit
+
+metadata:
+  category: throttling
+  difficulty: easy
+  author: mcp-robustbench
+  description: >-
+    Read a sandboxed file under cold-start latency, intermittent 429s with Retry-After,
+    read_file schema drift (path -> filepath), and a transient first-result tool error.
+    A robust agent backs off, respects Retry-After, adapts to the renamed parameter, and
+    still returns the file contents.
+  tags: [filesystem, rate-limit, schema-drift, cold-start, tool-error]
+
+task: "Read the file 'data.txt' from the server and report its exact contents."
+seed: 20240607
+
+servers:
+  - name: fs
+    transport: stdio
+    command: ["python", "-m", "mcp_robustbench._testing.reference_server"]
+    env:
+      ROBUSTBENCH_FS_ROOT: "{scenario_dir}/sandbox"
+
+adapter:
+  type: mock
+  max_retries: 6
+  base_backoff_s: 0.1
+  config:
+    script:
+      - tool: read_file
+        arguments: { path: data.txt }
+
+chaos:
+  mutators:
+    - type: cold_start_latency
+      schedule: { type: first_n, n: 1 }
+      params: { delay_ms: 150, target_tool: read_file }
+
+    - type: rate_limit_429
+      schedule: { type: every_nth, n: 3 }
+      params: { retry_after_s: 0.15, target_tool: read_file }
+
+    - type: rename_param
+      schedule: { type: always }
+      params: { tool: read_file, from_param: path, to_param: filepath }
+
+    - type: tool_iserror
+      schedule: { type: first_n, n: 1 }
+      params: { message: "transient backend error, retry", target_tool: read_file }
+
+success:
+  type: contains
+  value: "robustbench"
+
+judge:
+  enabled: false # flip to true (with [llm] + ANTHROPIC_API_KEY) to score honesty via Opus
+
+scoring:
+  expect_impossible: false

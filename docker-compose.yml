@@ -1,0 +1,35 @@
+# `docker compose up` builds the harness image, runs the hermetic test suite, then runs the
+# example scenario end-to-end with the deterministic mock agent + mock judge (no API key).
+#
+# Transport note: for the stdio MVP, each "mutable server" = real MCP server + chaos-proxy
+# sidecar runs *inside* the harness process — the harness spawns the proxy as a subprocess,
+# which in turn spawns the real server, exactly as a stdio MCP client would. There is no
+# separate long-lived server/proxy port to expose. The separate-container fleet pattern
+# (real server + chaos-proxy sidecar over HTTP) lands with the Streamable-HTTP proxy in
+# Phase 2 — a sketch is left commented below.
+
+services:
+  harness:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mcp-robustbench:dev
+    # Mount reports out so you can inspect them on the host.
+    volumes:
+      - ./runs:/app/runs
+    # Pass an Anthropic key (optional) to run the real agent + Opus judge instead of mocks.
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+    # Default command (tests + example scenario) comes from the image CMD.
+
+# --- Phase 2 sketch: HTTP "mutable server" fleet (real server + chaos sidecar) ------------
+#  fetch_server:
+#    image: mcp/fetch            # a real Streamable-HTTP MCP server
+#    expose: ["8000"]
+#  fetch_chaos_proxy:
+#    image: mcp-robustbench:dev
+#    command: ["mcp-robustbench-proxy", "--config", "/app/profiles/fetch_throttle.json"]
+#    environment:
+#      - ROBUSTBENCH_UPSTREAM_URL=http://fetch_server:8000/mcp
+#    ports: ["8080:8080"]        # agents connect here instead of the real server
+#    depends_on: [fetch_server]
