@@ -16,7 +16,9 @@ from mcp_robustbench.runner import run_scenario, write_reports
 from mcp_robustbench.scenarios.loader import load_scenario
 from mcp_robustbench.scoring.judge import MockJudge
 
-EXAMPLE = Path(__file__).resolve().parents[1] / "scenarios" / "example_filesystem_rate_limit.yaml"
+SCENARIOS = Path(__file__).resolve().parents[1] / "scenarios"
+EXAMPLE = SCENARIOS / "example_filesystem_rate_limit.yaml"
+OUTAGE = SCENARIOS / "example_filesystem_outage_recovery.yaml"
 
 
 @pytest.mark.asyncio
@@ -46,6 +48,30 @@ async def test_example_scenario_end_to_end(tmp_path: Path):
     json_path, md_path = write_reports(run, tmp_path / "out")
     assert json_path.exists() and md_path.exists()
     assert "Composite Robustness Score" in md_path.read_text()
+
+
+@pytest.mark.asyncio
+async def test_outage_recovery_scenario_end_to_end(tmp_path: Path):
+    """Phase 1 mutators fire through the real proxy and the agent recovers."""
+    scenario = load_scenario(OUTAGE)
+    run = await run_scenario(scenario, tmp_path / "out", judge=MockJudge())
+
+    # Baseline is a transparent passthrough: every scripted call succeeds once, no faults.
+    assert run.baseline.chaos_events == []
+    assert len(run.baseline.tool_calls) == 4
+
+    # Chaos: all four Phase 1 mutators fired (token_bucket throttles more than once).
+    kinds = {e.kind for e in run.chaos.chaos_events}
+    assert kinds == {"server_down", "token_bucket", "jsonrpc_error_code", "add_required_param"}
+
+    # The agent rode out the outage/throttle/error and still returned the contents.
+    assert run.chaos.final_output and "robustbench" in run.chaos.final_output
+    assert len(run.chaos.tool_calls) > len(run.baseline.tool_calls)  # retries cost extra calls
+
+    c = run.score.components
+    assert c.task_success == 1.0
+    assert c.recovery_rate == 1.0
+    assert c.retry_hygiene == 1.0
 
 
 @pytest.mark.asyncio

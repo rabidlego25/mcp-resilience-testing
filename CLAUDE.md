@@ -115,10 +115,13 @@ is the source of truth · adversarial mutators are opt-in (`chaos.allow_adversar
 
 ## Next steps (priority order)
 1. **Phase 1 — full mutator library. ✅ DONE (2026-06-08), except 2 HTTP-only mutators.**
-   All stdio mutators implemented + unit-tested (62 tests). Deferred to Phase 2 (need HTTP
-   status/headers): `http_5xx`, `auth_expiry_midsession`. Optional polish if revisiting:
-   add an example scenario that exercises the new mutators (the e2e example still only uses
-   the 4 MVP ones — consider a `correctness`/`schema-drift` scenario to prove they fire e2e).
+   All stdio mutators implemented + unit-tested (63 tests). Deferred to Phase 2 (need HTTP
+   status/headers): `http_5xx`, `auth_expiry_midsession`. A 2nd e2e example scenario
+   (`scenarios/example_filesystem_outage_recovery.yaml`, score 92.8/100) drives `server_down`
+   + `token_bucket` + `jsonrpc_error_code` + `add_required_param` through the real proxy and
+   is guarded by `test_outage_recovery_scenario_end_to_end`. Note: the *correctness* and
+   *adversarial* mutators are unit-tested only — they need an LLM judge (not MockJudge) to
+   score meaningfully e2e, so they're best demonstrated with `[llm]` + a real agent.
 2. **Phase 2 — Streamable-HTTP proxy** (`proxy/http.py`, `[http]` extra: starlette+uvicorn).
    Enables real `http_5xx`, `429`+`Retry-After` headers, `auth_expiry` (401), connection drops.
    Add the 2 deferred mutators here.
