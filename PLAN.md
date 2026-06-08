@@ -96,7 +96,8 @@ mcp-robustbench/
 │   ├── scenario-schema.md                   ✅
 │   └── leaderboard/{index.html,results.json}✅ (static stub)
 ├── scenarios/
-│   └── example_filesystem_rate_limit.yaml   ✅
+│   ├── example_filesystem_rate_limit.yaml   ✅  4 MVP mutators
+│   └── example_filesystem_outage_recovery.yaml ✅ 4 Phase 1 mutators (e2e)
 ├── src/mcp_robustbench/
 │   ├── types.py                             ✅  core dataclasses/pydantic
 │   ├── proxy/{base,stdio}.py  __main__.py   ✅

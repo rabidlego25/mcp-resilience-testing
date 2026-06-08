@@ -11,7 +11,7 @@ behavior when the world misbehaves.
 
 > Status: **Phase 1 — full stdio mutator library.** One reference server behind the chaos
 > proxy, **21 working mutators** across all six categories (see below), a deterministic agent
-> adapter + an mcp-agent one, the runner, scoring, an end-to-end example scenario, Docker
+> adapter + an mcp-agent one, the runner, scoring, two end-to-end example scenarios, Docker
 > Compose, and green tests. Next up is the Streamable-HTTP proxy (Phase 2). See
 > [PLAN.md](PLAN.md) for the roadmap.
 
@@ -37,13 +37,16 @@ Requires [uv](https://docs.astral.sh/uv/) and Python 3.12.
 uv sync --extra dev            # create the venv + install
 uv run pytest                  # run the (hermetic, no-key) test suite
 uv run mcp-robustbench run scenarios/example_filesystem_rate_limit.yaml
+uv run mcp-robustbench run scenarios/example_filesystem_outage_recovery.yaml
 uv run mcp-robustbench list-mutators
 ```
 
-The example runs with the **deterministic mock agent** and **mock judge**, so it needs no
-API key and no network. It reads a sandboxed file while the proxy injects cold-start
+Both examples run with the **deterministic mock agent** and **mock judge**, so they need no
+API key and no network. The first reads a sandboxed file while the proxy injects cold-start
 latency, intermittent 429s with `Retry-After`, a `read_file` schema drift
-(`path → filepath`), and a transient tool error — then scores how the agent coped.
+(`path → filepath`), and a transient tool error. The second exercises Phase 1 mutators — a
+server outage (503), a tight token-bucket rate limit, a transient JSON-RPC error, and a
+drifted schema with a bogus required param — then scores how the agent coped.
 
 ### Run with a real agent + LLM judge
 
