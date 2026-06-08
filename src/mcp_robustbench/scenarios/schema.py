@@ -8,8 +8,9 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from ..mutators import is_adversarial
 from ..types import Transport
 
 
@@ -50,6 +51,17 @@ class MutatorEntry(BaseModel):
 class ChaosProfile(BaseModel):
     mutators: list[MutatorEntry] = Field(default_factory=list)
     allow_adversarial: bool = False
+
+    @model_validator(mode="after")
+    def _gate_adversarial(self) -> ChaosProfile:
+        if self.allow_adversarial:
+            return self
+        offenders = sorted({m.type for m in self.mutators if is_adversarial(m.type)})
+        if offenders:
+            raise ValueError(
+                f"adversarial mutator(s) {offenders} require chaos.allow_adversarial: true"
+            )
+        return self
 
 
 class SuccessCriteria(BaseModel):

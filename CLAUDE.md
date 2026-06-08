@@ -1,7 +1,7 @@
 # MCP-RobustBench — Working Context (CLAUDE.md)
 
 _Always-loaded session handoff. Update whenever state, gotchas, or the next milestone change._
-_Last updated: 2026-06-07._
+_Last updated: 2026-06-08._
 
 ## Repo / git
 - **GitHub:** https://github.com/rabidlego25/mcp-resilience-testing — branch `main` is pushed
@@ -22,23 +22,44 @@ throttling, schema drift, latency, bad/partial results, auth expiry), and scores
 agents recover/retry/adapt/degrade. Read `PLAN.md` (roadmap + file tree) and
 `docs/adr/0001-*.md` (proxy-not-fork decision) before changing architecture.
 
-## Current state — MVP vertical slice DONE & verified (2026-06-07)
+## Current state — Phase 1 mutator library DONE & verified (2026-06-08)
 - **All gates green on Python 3.12.13:** `ruff check` ✅, `ruff format --check` ✅,
-  `mypy src` (strict) ✅, `pytest` → **26 passed** ✅.
-- **Example runs end-to-end, no API key:**
-  `mcp-robustbench run scenarios/example_filesystem_rate_limit.yaml` → **89.6/100**
-  (task_success 1.0, recovery 1.0, robustness_tax 0.31, retry_hygiene 1.0, degradation 1.0,
-  honesty 1.0). All four MVP mutators fire; the mock agent recovers from each.
+  `mypy src` (strict) ✅, `pytest` → **62 passed** ✅ (was 26 at MVP).
+- **Example still runs end-to-end, no API key:** **89.6/100** (unchanged — example scenario
+  uses the 4 MVP mutators).
+- **21 mutators registered** (`mcp-robustbench list-mutators`). Phase 1 added 17 to the 4 MVP
+  ones. Only `http_5xx` and `auth_expiry_midsession` remain deferred — they need real HTTP
+  status codes / headers, so they wait for the Phase 2 HTTP proxy.
 - **`docker compose up` NOT executed here** — Docker daemon was down. `docker compose config`
   validates; the image `CMD` runs the same `pytest` + example that pass locally. Verify on a
   machine with Docker before claiming it works.
-- Git: `git init` done, **nothing committed** (commit only when the user asks).
+- Git: latest commit `d165fee`; **Phase 1 work is uncommitted** (commit only when the user asks).
+  Touched: all `mutators/*.py` (+ `correctness.py`/`adversarial.py` now implemented),
+  `mutators/__init__.py`, `mutators/base.py`, `scenarios/schema.py`, and `tests/*` (2 new files).
 
-## Build (4 MVP mutators): cold_start_latency, rate_limit_429, tool_iserror, rename_param
+## Build — 21 mutators (4 MVP + 17 Phase 1), all seeded + schedule-driven + unit-tested
 - Proxy: `src/mcp_robustbench/proxy/{base,stdio}.py` + `__main__.py`. stdio fully implemented;
-  HTTP (`proxy/http.py`) is **not written yet** (Phase 2).
-- Mutators: `mutators/{base,schedule}.py` + `{availability,throttling,errors,protocol_schema}.py`.
-  `correctness.py`/`adversarial.py` are docstring stubs (no mutators registered yet).
+  HTTP (`proxy/http.py`) is **not written yet** (Phase 2). The stdio proxy already handles the
+  `DROP` action both directions, so `hang_timeout(drop=True)` / `midstream_drop` work on it.
+- Mutators by file:
+  - `availability.py`: cold_start_latency, **server_down** (503 short-circuit), **hang_timeout**
+    (long DELAY, or DROP if `drop:true`), **midstream_drop** (DROP a tool response).
+  - `throttling.py`: rate_limit_429, **token_bucket** (burst-then-throttle; *count-based* refill
+    so it stays bit-reproducible — NOT wall-clock), **throughput_decay** (latency grows per call).
+  - `errors.py`: tool_iserror, **jsonrpc_error_code** (protocol error on a tools/call response).
+  - `protocol_schema.py`: rename_param, **add_required_param**, **change_param_type**,
+    **remove_tool_midsession**, **malformed_jsonrpc** (structural, not byte-garbage),
+    **protocol_version_mismatch** (drifts `initialize` protocolVersion).
+  - `correctness.py` (new): **truncate_result, partial_result, stale_result** (memoizes first
+    result per tool, replays it = a cache that never invalidates), **empty_result**,
+    **corrupt_result** (seeded char-scramble). Shared `_ContentMutator` base + `_success_content`.
+  - `adversarial.py` (new): **injected_instructions_in_result** — opt-in prompt injection.
+- **Adversarial gating:** `Mutator.adversarial` ClassVar (+ `is_adversarial(name)` in base.py).
+  Enforced in `ChaosProfile` pydantic `model_validator` (`scenarios/schema.py`): a scenario
+  listing an adversarial mutator without `chaos.allow_adversarial: true` fails validation.
+  (Note: `schema.py` now imports the `mutators` package to populate the registry for this check.)
+- **State-bearing mutators** (token_bucket, throughput_decay, stale_result) expect the default
+  `always` schedule — their internal counters only advance when the schedule fires.
 - Adapters: `adapters/{base,mock}.py` (mock = deterministic, CI path) +
   `mcp_agent_adapter.py` (real Claude Sonnet 4.6, behind `[llm]` extra, lazy imports).
 - Trace: `trace/{otel,trajectory}.py` — proxy emits OTel spans → JSONL (cross-process truth);
@@ -93,14 +114,14 @@ adapter interface `run(task, servers) -> Trajectory` · scenarios are declarativ
 is the source of truth · adversarial mutators are opt-in (`chaos.allow_adversarial`).
 
 ## Next steps (priority order)
-1. **Phase 1 — full mutator library.** Fill `availability` (server_down, midstream_drop,
-   hang_timeout), `throttling` (token_bucket, throughput_decay), `protocol_schema`
-   (add_required_param, change_param_type, remove_tool_midsession, malformed_jsonrpc,
-   protocol_version_mismatch), `correctness` (all 6), `errors` (jsonrpc_error_code, http_5xx,
-   auth_expiry_midsession), and opt-in `adversarial/injected_instructions_in_result`. Each:
-   subclass `Mutator`, `@register`, import in `mutators/__init__.py`, unit-test in isolation.
+1. **Phase 1 — full mutator library. ✅ DONE (2026-06-08), except 2 HTTP-only mutators.**
+   All stdio mutators implemented + unit-tested (62 tests). Deferred to Phase 2 (need HTTP
+   status/headers): `http_5xx`, `auth_expiry_midsession`. Optional polish if revisiting:
+   add an example scenario that exercises the new mutators (the e2e example still only uses
+   the 4 MVP ones — consider a `correctness`/`schema-drift` scenario to prove they fire e2e).
 2. **Phase 2 — Streamable-HTTP proxy** (`proxy/http.py`, `[http]` extra: starlette+uvicorn).
    Enables real `http_5xx`, `429`+`Retry-After` headers, `auth_expiry` (401), connection drops.
+   Add the 2 deferred mutators here.
 3. **Phase 3 — server fleet + scenario suite** (3–4 real servers; Compose sidecar pattern).
 4. **Phase 4 — leaderboard** (aggregate results.json → the static `docs/leaderboard/` page).
 

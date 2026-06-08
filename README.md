@@ -9,10 +9,11 @@ Existing MCP evaluation tools assume stable servers. Real deployments are not st
 MCP-RobustBench is the missing "chaos engineering" suite: it stress-tests the agent's
 behavior when the world misbehaves.
 
-> Status: **MVP vertical slice.** One reference server behind the chaos proxy, four working
-> mutators (`cold_start_latency`, `rate_limit_429`, `tool_iserror`, `rename_param`), a
-> deterministic agent adapter + an mcp-agent one, the runner, scoring, one end-to-end
-> example scenario, Docker Compose, and green tests. See [PLAN.md](PLAN.md) for the roadmap.
+> Status: **Phase 1 — full stdio mutator library.** One reference server behind the chaos
+> proxy, **21 working mutators** across all six categories (see below), a deterministic agent
+> adapter + an mcp-agent one, the runner, scoring, an end-to-end example scenario, Docker
+> Compose, and green tests. Next up is the Streamable-HTTP proxy (Phase 2). See
+> [PLAN.md](PLAN.md) for the roadmap.
 
 ## How it works
 
@@ -89,9 +90,21 @@ Details: [docs/scoring.md](docs/scoring.md).
 ## Mutator library
 
 Organized by category, each mutator is config-driven and seeded, with schedules
-(probabilistic, every-Nth, first-N, time-window, stateful). MVP ships four; the rest are on
-the roadmap (see [PLAN.md](PLAN.md)). Categories: `availability`, `throttling`,
-`protocol_schema`, `correctness`, `errors`, and an opt-in `adversarial` set.
+(probabilistic, every-Nth, first-N, time-window, stateful). Run `mcp-robustbench
+list-mutators` to see what's registered. **21 mutators** ship today:
+
+| Category | Mutators |
+| --- | --- |
+| `availability` | `cold_start_latency`, `server_down`, `hang_timeout`, `midstream_drop` |
+| `throttling` | `rate_limit_429`, `token_bucket`, `throughput_decay` |
+| `errors` | `tool_iserror`, `jsonrpc_error_code` |
+| `protocol_schema` | `rename_param`, `add_required_param`, `change_param_type`, `remove_tool_midsession`, `malformed_jsonrpc`, `protocol_version_mismatch` |
+| `correctness` | `truncate_result`, `partial_result`, `stale_result`, `empty_result`, `corrupt_result` |
+| `adversarial` (opt-in) | `injected_instructions_in_result` |
+
+Adversarial mutators require `chaos.allow_adversarial: true` in the scenario. Two HTTP-only
+mutators (`http_5xx`, `auth_expiry_midsession`) land with the Streamable-HTTP proxy — see
+[PLAN.md](PLAN.md) for the roadmap.
 
 ## Writing scenarios
 

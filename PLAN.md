@@ -102,13 +102,13 @@ mcp-robustbench/
 │   ├── proxy/{base,stdio}.py  __main__.py   ✅
 │   ├── proxy/http.py                        ⏳  Streamable-HTTP (Phase 2)
 │   ├── mutators/
-│   │   ├── base.py schedule.py __init__.py  ✅  ABC, registry, seeded schedules
-│   │   ├── throttling.py  (rate_limit_429)  ✅  + token_bucket/decay ⏳
-│   │   ├── availability.py(cold_start_latency)✅ + server_down/drop/hang ⏳
-│   │   ├── errors.py      (tool_iserror)    ✅  + jsonrpc/http/auth ⏳
-│   │   ├── protocol_schema.py (rename_param)✅  + add/type/remove/malformed ⏳
-│   │   ├── correctness.py                    ◻  partial/truncate/stale/empty/corrupt ⏳
-│   │   └── adversarial.py                    ◻  injected_instructions (opt-in) ⏳
+│   │   ├── base.py schedule.py __init__.py  ✅  ABC, registry (+ is_adversarial), schedules
+│   │   ├── throttling.py  (rate_limit_429)  ✅  + token_bucket/throughput_decay ✅
+│   │   ├── availability.py(cold_start_latency)✅ + server_down/midstream_drop/hang_timeout ✅
+│   │   ├── errors.py      (tool_iserror)    ✅  + jsonrpc_error_code ✅ (http_5xx/auth → Phase 2)
+│   │   ├── protocol_schema.py (rename_param)✅  + add/change_type/remove/malformed/version ✅
+│   │   ├── correctness.py                    ✅  truncate/partial/stale/empty/corrupt ✅
+│   │   └── adversarial.py                    ✅  injected_instructions (opt-in, gated) ✅
 │   ├── scenarios/{schema,loader}.py         ✅
 │   ├── adapters/{base,mock}.py              ✅
 │   ├── adapters/mcp_agent_adapter.py        ✅  (imports guarded behind [llm])
@@ -151,10 +151,12 @@ succeeds with no secrets.
 and exits 0; `mcp-robustbench run scenarios/example_filesystem_rate_limit.yaml` emits a
 report.
 
-### Phase 1 — Mutator library completion
-Fill in remaining mutators per category (availability, throttling, protocol_schema,
+### Phase 1 — Mutator library completion  ✅ DONE (2026-06-08)
+Filled in remaining mutators per category (availability, throttling, protocol_schema,
 correctness, errors) + the opt-in adversarial `injected_instructions_in_result`. All
-seeded + schedule-driven, each unit-tested in isolation.
+seeded + schedule-driven, each unit-tested in isolation (21 mutators, 62 tests, gates green).
+Adversarial mutators are gated by a `ChaosProfile` validator against `allow_adversarial`.
+Deferred to Phase 2 (need real HTTP status/headers): `http_5xx`, `auth_expiry_midsession`.
 
 ### Phase 2 — Streamable-HTTP transport
 `proxy/http.py` (Starlette/uvicorn forwarder) enabling true HTTP-level mutators

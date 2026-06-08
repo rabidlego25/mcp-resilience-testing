@@ -52,6 +52,9 @@ class Mutator(ABC):
 
     name: ClassVar[str] = "mutator"
     directions: ClassVar[tuple[Direction, ...]] = (Direction.REQUEST, Direction.RESPONSE)
+    # Adversarial mutators (e.g. prompt injection) are opt-in: a scenario must set
+    # ``chaos.allow_adversarial: true`` to use them. Enforced at scenario-validation time.
+    adversarial: ClassVar[bool] = False
 
     def __init__(self, *, seed: int, schedule: dict[str, Any] | None, params: dict[str, Any]):
         self.params = params or {}
@@ -109,6 +112,15 @@ def get_mutator(name: str) -> type[Mutator]:
 
 def registered_names() -> list[str]:
     return sorted(_REGISTRY)
+
+
+def is_adversarial(name: str) -> bool:
+    """Whether the registered mutator ``name`` is adversarial (opt-in only).
+
+    Unknown names return ``False`` — they fail later at :func:`build_pipeline`.
+    """
+    cls = _REGISTRY.get(name)
+    return bool(cls and cls.adversarial)
 
 
 @dataclass(slots=True)

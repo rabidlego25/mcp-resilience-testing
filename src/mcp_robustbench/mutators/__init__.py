@@ -8,7 +8,14 @@ it with ``@register``, and importing its module here.
 from __future__ import annotations
 
 # Import for side effects: each module registers its mutators on import.
-from . import availability, errors, protocol_schema, throttling  # noqa: F401
+from . import (  # noqa: F401
+    adversarial,
+    availability,
+    correctness,
+    errors,
+    protocol_schema,
+    throttling,
+)
 from .base import (
     MutationContext,
     Mutator,
@@ -16,6 +23,7 @@ from .base import (
     MutatorSpec,
     build_pipeline,
     get_mutator,
+    is_adversarial,
     register,
     registered_names,
 )
@@ -27,6 +35,7 @@ __all__ = [
     "MutatorSpec",
     "build_pipeline",
     "get_mutator",
+    "is_adversarial",
     "register",
     "registered_names",
 ]
