@@ -159,10 +159,17 @@ seeded + schedule-driven, each unit-tested in isolation (21 mutators, 62 tests, 
 Adversarial mutators are gated by a `ChaosProfile` validator against `allow_adversarial`.
 Deferred to Phase 2 (need real HTTP status/headers): `http_5xx`, `auth_expiry_midsession`.
 
-### Phase 2 — Streamable-HTTP transport
+### Phase 2 — Streamable-HTTP transport  (design: [ADR-0002](docs/adr/0002-streamable-http-proxy.md))
 `proxy/http.py` (Starlette/uvicorn forwarder) enabling true HTTP-level mutators
-(`http_5xx`, real `429 Retry-After`, `auth_expiry_midsession`, connection drops). SSE only
-as an optional legacy case.
+(`http_5xx`, real `429 Retry-After`, `auth_expiry_midsession`, connection drops).
+**Design decided (ADR-0002):** raw httpx reverse-proxy (NOT the SDK's typed
+Server/Client), reusing `ChaosEngine` on raw JSON-RPC; handle both `application/json` and
+`text/event-stream` (SSE) response shapes. Implementation steps:
+1. Add optional `http_status`/`http_headers` envelope fields to `MutatorResult` (stdio ignores).
+2. `proxy/http.py`: Starlette app + httpx forwarder; request/response mutation; SSE per-frame.
+3. Register `http_5xx` + `auth_expiry_midsession`; add real `Retry-After` header to `rate_limit_429`.
+4. Runner: start a uvicorn proxy per HTTP upstream (ephemeral port), hand the adapter the URL.
+5. `[http]` extra (starlette+uvicorn); e2e test with the reference server over HTTP on 127.0.0.1:0.
 
 ### Phase 3 — Server fleet + scenario suite
 3–4 reference servers behind proxies in Compose; a growing `scenarios/` library by

@@ -123,8 +123,16 @@ is the source of truth · adversarial mutators are opt-in (`chaos.allow_adversar
    *adversarial* mutators are unit-tested only — they need an LLM judge (not MockJudge) to
    score meaningfully e2e, so they're best demonstrated with `[llm]` + a real agent.
 2. **Phase 2 — Streamable-HTTP proxy** (`proxy/http.py`, `[http]` extra: starlette+uvicorn).
-   Enables real `http_5xx`, `429`+`Retry-After` headers, `auth_expiry` (401), connection drops.
-   Add the 2 deferred mutators here.
+   **Design done — see [ADR-0002](docs/adr/0002-streamable-http-proxy.md).** Decision: raw
+   httpx reverse-proxy (NOT the SDK's typed `StreamableHTTPSessionManager`/
+   `streamable_http_client`, which would reject our intentionally-malformed frames), reusing
+   `ChaosEngine` unchanged on raw JSON-RPC; mutate both `application/json` and SSE
+   (`text/event-stream`) responses. 5 implementation steps listed in PLAN.md §Phase 2: add
+   `http_status`/`http_headers` envelope fields to `MutatorResult` (stdio ignores them) →
+   write `proxy/http.py` → register `http_5xx`+`auth_expiry_midsession` (+ real `Retry-After`
+   on `rate_limit_429`) → runner starts a uvicorn proxy per HTTP upstream → `[http]` extra +
+   hermetic e2e test (reference server over HTTP on 127.0.0.1:0). SDK (mcp 1.27) ships
+   `client.streamable_http` + `server.streamable_http_manager` for reference.
 3. **Phase 3 — server fleet + scenario suite** (3–4 real servers; Compose sidecar pattern).
 4. **Phase 4 — leaderboard** (aggregate results.json → the static `docs/leaderboard/` page).
 
